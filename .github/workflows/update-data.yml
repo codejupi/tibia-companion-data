@@ -53,6 +53,9 @@ jobs:
       - name: Update Boosted API
         run: python scripts/boosted/update.py
 
+      - name: Validate Boosted API document
+        run: python -c "from pathlib import Path; from scripts.boosted.update import validate_boosted_file; validate_boosted_file(Path('docs/api/v1'))"
+
       - name: Update Rashid API
         run: python scripts/rashid/update.py
 

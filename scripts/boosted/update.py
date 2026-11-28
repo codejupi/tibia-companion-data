@@ -23,35 +23,68 @@ def build_boosted_payload(
     updated_at: str,
 ) -> dict[str, object]:
     """Build the public Boosted v1 document."""
-    return {
+    payload: dict[str, object] = {
         "updated_at": updated_at,
         "creature": creature,
         "boss": boss,
     }
+    return validate_boosted_payload(payload)
+
+
+def validate_boosted_payload(value: Any) -> dict[str, object]:
+    """Reject legacy or incomplete Boosted documents before publishing them."""
+    from scripts.news.tibiadata_adapter import TibiaDataError
+
+    if not isinstance(value, dict):
+        raise TibiaDataError("Boosted JSON must be an object")
+    if "items" in value:
+        raise TibiaDataError("Boosted JSON contains the obsolete items list")
+    if (
+        not isinstance(value.get("updated_at"), str)
+        or not value["updated_at"].strip()
+    ):
+        raise TibiaDataError("Boosted JSON has no update timestamp")
+
+    creature = value.get("creature")
+    if not isinstance(creature, dict):
+        raise TibiaDataError("Boosted JSON is missing the boosted creature")
+    if (
+        not isinstance(creature.get("name"), str)
+        or not creature["name"].strip()
+        or not isinstance(creature.get("race"), str)
+        or not creature["race"].strip()
+        or not isinstance(creature.get("image_url"), str)
+    ):
+        raise TibiaDataError("Boosted JSON has an invalid boosted creature")
+
+    boss = value.get("boss")
+    if not isinstance(boss, dict):
+        raise TibiaDataError("Boosted JSON is missing the boosted boss")
+    if (
+        not isinstance(boss.get("name"), str)
+        or not boss["name"].strip()
+        or not isinstance(boss.get("image_url"), str)
+    ):
+        raise TibiaDataError("Boosted JSON has an invalid boosted boss")
+    return value
+
+
+def validate_boosted_file(api_directory: Path) -> dict[str, object]:
+    """Read and validate the generated Boosted document."""
+    from scripts.common.filesystem import read_json
+
+    return validate_boosted_payload(read_json(api_directory / "boosted.json"))
 
 
 def _is_valid_cached_payload(value: Any) -> bool:
     """Check that a cached snapshot has the public Boosted payload shape."""
-    if (
-        not isinstance(value, dict)
-        or not isinstance(value.get("updated_at"), str)
-        or not value["updated_at"]
-    ):
+    from scripts.news.tibiadata_adapter import TibiaDataError
+
+    try:
+        validate_boosted_payload(value)
+    except TibiaDataError:
         return False
-    creature = value.get("creature")
-    boss = value.get("boss")
-    return (
-        isinstance(creature, dict)
-        and isinstance(creature.get("name"), str)
-        and bool(creature["name"])
-        and isinstance(creature.get("race"), str)
-        and bool(creature["race"])
-        and isinstance(creature.get("image_url"), str)
-        and isinstance(boss, dict)
-        and isinstance(boss.get("name"), str)
-        and bool(boss["name"])
-        and isinstance(boss.get("image_url"), str)
-    )
+    return True
 
 
 def publish_boosted_update(
@@ -63,21 +96,33 @@ def publish_boosted_update(
     from scripts.common.filesystem import write_json
     from scripts.common.metadata import update_metadata
     from scripts.common.utils import utc_now_iso
+    from scripts.news.tibiadata_adapter import TibiaDataError
 
     cached = cache.get(CACHE_KEY, ttl=CACHE_TTL)
     if _is_valid_cached_payload(cached):
-        return cached, True
-    if cached is not None:
-        cache.clear(CACHE_KEY)
+        payload = cached
+        cache_hit = True
+    else:
+        if cached is not None:
+            cache.clear(CACHE_KEY)
+        creature = adapter.fetch_boosted_creature()
+        boss = adapter.fetch_boosted_boss()
+        payload = build_boosted_payload(
+            creature,
+            boss,
+            utc_now_iso(),
+        )
+        cache_hit = False
 
-    creature = adapter.fetch_boosted_creature()
-    boss = adapter.fetch_boosted_boss()
-    updated_at = utc_now_iso()
-    payload = build_boosted_payload(creature, boss, updated_at)
     write_json(api_directory / "boosted.json", payload)
+    published_payload = validate_boosted_file(api_directory)
+    updated_at = published_payload["updated_at"]
+    if not isinstance(updated_at, str):
+        raise TibiaDataError("Boosted JSON has an invalid update timestamp")
     update_metadata(api_directory, "boosted", updated_at)
-    cache.set(CACHE_KEY, payload)
-    return payload, False
+    if not cache_hit:
+        cache.set(CACHE_KEY, published_payload)
+    return published_payload, cache_hit
 
 
 def main() -> None:
@@ -105,7 +150,7 @@ def main() -> None:
             logger.info("Published boosted creature: {}", payload["creature"]["name"])
             logger.info("Published boosted boss: {}", payload["boss"]["name"])
     except Exception:
-        logger.exception("Boosted update failed; previous API files were preserved")
+        logger.exception("Boosted update failed")
         raise
 
 

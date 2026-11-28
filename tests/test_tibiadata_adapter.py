@@ -131,11 +131,15 @@ def test_fetches_boosted_boss_from_v5_boostable_bosses() -> None:
 @pytest.mark.parametrize(
     ("payload", "method", "message"),
     [
-        ({"creatures": {"boosted": {}}}, "fetch_boosted_creature", "creature name"),
+        (
+            {"creatures": {"boosted": {}}},
+            "fetch_boosted_creature",
+            "creatures.boosted.name",
+        ),
         (
             {"boostable_bosses": {"boosted": {}}},
             "fetch_boosted_boss",
-            "boss name",
+            "boostable_bosses.boosted.name",
         ),
     ],
 )

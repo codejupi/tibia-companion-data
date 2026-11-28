@@ -96,11 +96,17 @@ class TibiaDataAdapter:
         boosted = creatures.get("boosted") if isinstance(creatures, dict) else None
         if not isinstance(boosted, dict):
             raise TibiaDataError(
-                "TibiaData creatures response has no boosted creature object"
+                "TibiaData /creatures response has no creatures.boosted object"
             )
         return {
-            "name": self._required_text(boosted.get("name"), "boosted creature name"),
-            "race": self._required_text(boosted.get("race"), "boosted creature race"),
+            "name": self._required_text(
+                boosted.get("name"),
+                "creatures.boosted.name",
+            ),
+            "race": self._required_text(
+                boosted.get("race"),
+                "creatures.boosted.race",
+            ),
             "image_url": self._as_text(boosted.get("image_url")),
         }
 
@@ -111,10 +117,14 @@ class TibiaDataAdapter:
         boosted = bosses.get("boosted") if isinstance(bosses, dict) else None
         if not isinstance(boosted, dict):
             raise TibiaDataError(
-                "TibiaData boostable bosses response has no boosted boss object"
+                "TibiaData /boostablebosses response has no "
+                "boostable_bosses.boosted object"
             )
         return {
-            "name": self._required_text(boosted.get("name"), "boosted boss name"),
+            "name": self._required_text(
+                boosted.get("name"),
+                "boostable_bosses.boosted.name",
+            ),
             "image_url": self._as_text(boosted.get("image_url")),
         }
 
