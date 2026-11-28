@@ -98,7 +98,8 @@ class TibiaDataAdapter:
             raise TibiaDataError(f"TibiaData request timed out: {url}") from error
         except requests.exceptions.RetryError as error:
             raise TibiaDataError(
-                f"TibiaData rate limit or transient error persisted after retries: {url}"
+                "TibiaData rate limit or transient error persisted after retries: "
+                f"{url}"
             ) from error
         except requests.RequestException as error:
             raise TibiaDataError(f"TibiaData request failed: {url}: {error}") from error
