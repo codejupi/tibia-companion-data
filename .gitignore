@@ -7,6 +7,8 @@ __pycache__/
 htmlcov/
 logs/*.log
 logs/*.log.*
+cache/*
+!cache/.gitkeep
 .env
 .DS_Store
 Thumbs.db

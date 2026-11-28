@@ -1,0 +1,1 @@
+"""Bosses data module."""

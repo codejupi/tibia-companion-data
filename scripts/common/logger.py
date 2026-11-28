@@ -1,8 +1,16 @@
 """Configured application logging."""
 
 from pathlib import Path
+import sys
 
 from loguru import logger
+
+
+def _write_console(message: str) -> None:
+    """Write log output safely when the terminal encoding lacks Unicode glyphs."""
+    encoding = sys.stderr.encoding or "utf-8"
+    safe_message = message.encode(encoding, errors="backslashreplace").decode(encoding)
+    sys.stderr.write(safe_message)
 
 
 def configure_logger(log_dir: Path | str = "logs", level: str = "INFO") -> None:
@@ -11,9 +19,9 @@ def configure_logger(log_dir: Path | str = "logs", level: str = "INFO") -> None:
     directory.mkdir(parents=True, exist_ok=True)
     logger.remove()
     logger.add(
-        lambda message: print(message, end=""),
+        _write_console,
         level=level,
-        colorize=True,
+        colorize=sys.stderr.isatty(),
         format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
         "<level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{line}</cyan> - "
         "<level>{message}</level>",

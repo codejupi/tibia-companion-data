@@ -33,7 +33,11 @@ def create_session(
     return session
 
 
-def get_text(session: Session, url: str, timeout: float | tuple[float, float] = DEFAULT_TIMEOUT) -> str:
+def get_text(
+    session: Session,
+    url: str,
+    timeout: float | tuple[float, float] = DEFAULT_TIMEOUT,
+) -> str:
     """Fetch a URL and return its text, raising for unsuccessful responses."""
     response = session.get(url, timeout=timeout)
     response.raise_for_status()

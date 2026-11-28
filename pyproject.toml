@@ -9,17 +9,10 @@ description = "Automated data pipeline for Tibia Companion"
 requires-python = ">=3.13"
 dependencies = [
     "requests",
-    "beautifulsoup4",
-    "playwright",
-    "lxml",
     "orjson",
-    "python-dateutil",
-    "tenacity",
     "loguru",
+    "pytest",
 ]
-
-[project.optional-dependencies]
-dev = ["pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

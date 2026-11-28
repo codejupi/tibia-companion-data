@@ -15,19 +15,27 @@ class FileCache:
 
     def _path(self, key: str) -> Path:
         """Resolve a cache key to a JSON path."""
-        safe_key = "".join(char if char.isalnum() or char in "-_" else "_" for char in key)
+        safe_key = "".join(
+            char if char.isalnum() or char in "-_" else "_" for char in key
+        )
         return self.directory / f"{safe_key}.json"
 
-    def get(self, key: str, ttl: timedelta | None = None) -> Any | None:
+    def get(
+        self,
+        key: str,
+        ttl: timedelta | None = None,
+        *,
+        default: Any = None,
+    ) -> Any | None:
         """Return a cached value, or None when absent or expired."""
         path = self._path(key)
         if not path.is_file():
-            return None
+            return default
         if ttl is not None:
             modified = datetime.fromtimestamp(path.stat().st_mtime, UTC)
             if datetime.now(UTC) - modified > ttl:
                 path.unlink(missing_ok=True)
-                return None
+                return default
         return read_json(path)
 
     def set(self, key: str, value: Any) -> None:

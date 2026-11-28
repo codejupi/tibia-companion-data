@@ -1,0 +1,1 @@
+"""Character Bazaar data module."""
