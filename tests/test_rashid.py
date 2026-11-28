@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from scripts.rashid.update import rashid_city_at
+from scripts.common.cache import FileCache
+from scripts.rashid.update import rashid_city_at, update, validate_rashid_payload
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -42,3 +43,15 @@ def test_rashid_schedule_rejects_naive_datetime() -> None:
     """A naive instant cannot silently use the machine's local timezone."""
     with pytest.raises(ValueError, match="timezone-aware"):
         rashid_city_at(datetime(2026, 11, 30, 10, 0))
+
+
+def test_rashid_update_uses_shared_cache_and_validates_file(tmp_path) -> None:
+    """Rashid generation creates its date cache and valid endpoint document."""
+    now = datetime(2026, 11, 30, 10, 0, tzinfo=BERLIN)
+    cache = FileCache(tmp_path / "cache")
+
+    payload = update(tmp_path, cache, now=now)
+
+    assert payload["city"] == "Svargrond"
+    assert validate_rashid_payload(payload) == payload
+    assert cache.get("rashid_2026-11-30") == {"city": "Svargrond"}

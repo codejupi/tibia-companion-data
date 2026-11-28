@@ -13,6 +13,8 @@ def create_session(
     user_agent: str = DEFAULT_USER_AGENT,
     retries: int = 3,
     backoff_factor: float = 0.5,
+    allowed_methods: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"}),
+    retry_after_max: int = 21600,
 ) -> Session:
     """Create a requests session with bounded retries for transient failures."""
     retry_policy = Retry(
@@ -22,8 +24,9 @@ def create_session(
         status=retries,
         backoff_factor=backoff_factor,
         status_forcelist=(429, 500, 502, 503, 504),
-        allowed_methods=frozenset({"GET", "HEAD", "OPTIONS"}),
+        allowed_methods=allowed_methods,
         respect_retry_after_header=True,
+        retry_after_max=retry_after_max,
     )
     adapter = HTTPAdapter(max_retries=retry_policy)
     session = Session()

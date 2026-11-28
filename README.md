@@ -1,58 +1,68 @@
 # Tibia Companion Data
 
-Repozytorium jest backendem danych dla aplikacji Flutter. Workflow pobierają i normalizują dane ze źródeł publicznych, walidują ich strukturę i publikują statyczne pliki JSON przez GitHub Pages. Flutter pobiera dane wyłącznie z `https://codejupi.github.io/tibia-companion-data/api/v1/`.
+Repozytorium jest bezstanowym pipeline'em danych dla aplikacji Flutter. Generatory tworzą pliki JSON, walidatory sprawdzają ich kontrakty, a GitHub Actions publikuje artefakt przez GitHub Pages. Workflow nie zapisuje plików do brancha i nie wykonuje `git commit` ani `git push`.
 
-## Struktura
+## Architektura
 
-- `.github/workflows/` – automatyzacja pobierania i wdrażania API.
-- `scripts/common/` – współdzielone narzędzia: HTTP, cache plikowy, JSON, logowanie oraz metadane.
-- `scripts/<moduł>/` – pobieranie i parsowanie danych konkretnego modułu.
-- `docs/api/v1/` – opublikowane pliki API w wersji 1.
-- `cache/` – lokalne dane pomocnicze; nie są częścią API.
-- `logs/` – rotowane logi lokalne.
-- `tests/` – testy jednostkowe i kontraktowe.
+- `scripts/common/` – wspólne narzędzia HTTP, cache plikowy, atomowy zapis/odczyt JSON, metadane i logowanie.
+- `scripts/news/`, `scripts/boosted/`, `scripts/rashid/` – niezależne moduły z `update.py`, walidacją i logiką specyficzną dla danych.
+- `scripts/generate.py` – uruchamia wszystkie generatory.
+- `scripts/validate.py` – waliduje wszystkie wymagane dokumenty API.
+- `scripts/prepare_pages.py` – kopiuje `api/` do tymczasowego artefaktu `site/`, zachowując ścieżkę URL.
+- `api/v1/` – wygenerowane dokumenty API v1. Workflow publikuje ich kopię; nie commit-uje wyników.
+- `cache/` – cache modułów udostępniany kolejnym uruchomieniom przez GitHub Actions.
+- `tests/` – testy jednostkowe, kontraktowe i integracyjne.
 
-Wspólna logika należy do `scripts/common`; logika źródła danych pozostaje w pakiecie modułu. Pliki JSON są publicznym kontraktem API. Zmiany schematu powinny być kompatybilne wstecz lub otrzymać nową wersję API.
+Każdy generator udostępnia `update()` i `validate()`, używa wspólnego `FileCache` oraz zapisuje dane dopiero po poprawnym pobraniu i walidacji. Błędny lub pusty dokument powoduje niezerowy kod wyjścia, więc workflow nie wdraża niepoprawnego artefaktu. Format JSON jest kontraktem Fluttera i pozostaje bez zmian.
 
-## Endpointy API v1
+## Endpointy
 
-- `https://codejupi.github.io/tibia-companion-data/api/v1/metadata.json`
+Podstawowe endpointy aplikacji:
+
 - `https://codejupi.github.io/tibia-companion-data/api/v1/news.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/boosted.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/rashid.json`
-- `https://codejupi.github.io/tibia-companion-data/api/v1/worlds.json`
-- `https://codejupi.github.io/tibia-companion-data/api/v1/events.json`
 
-`metadata.json` zawiera `api_version`, `generated_at` i znaczniki czasu modułów. Pusty timestamp oznacza, że dany moduł nie publikuje jeszcze danych.
+Pozostałe pliki API, w tym `metadata.json`, `worlds.json` i `events.json`, również pozostają w `api/v1/` i zachowują dotychczasowe adresy.
 
-## Wymagania i lokalne uruchomienie
+`boosted.json` pobiera creature z TibiaData v5 `/creatures`, a bossa z `/boostablebosses`. TibiaData v5 nie udostępnia endpointu Rashid; `rashid.json` wylicza jego lokalizację z tygodniowej rotacji i czasu server save 10:00 w strefie `Europe/Berlin`.
 
-Wymagany Python 3.13. Zainstaluj zależności i uruchom moduł:
+## Uruchomienie lokalne
+
+Wymagany Python 3.13:
 
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
-python scripts/news/update.py
-pytest
+python scripts/generate.py
+python -m pytest
+python scripts/validate.py
+python scripts/prepare_pages.py
 ```
 
-Aktualizator News korzysta wyłącznie z TibiaData v5: pobiera listę ostatnich newsów, a szczegóły wyłącznie dla nowych identyfikatorów. `scripts/news/tibiadata_adapter.py` izoluje API TibiaData i mapuje odpowiedzi do domenowego modelu `NewsItem`. Lokalny cache treści znajduje się w `cache/news_items.json`; publikowany `news.json` jest również używany do odtworzenia danych, gdy cache Actions wygasł. Przy błędzie API, timeout albo niepoprawnej odpowiedzi pliki JSON i timestamp News pozostają bez zmian.
-
-`boosted.json` zawiera `updated_at`, `creature` (nazwa, race i `image_url`) oraz `boss` (nazwa i `image_url`) z TibiaData v5 (`/creatures` i `/boostablebosses`). Snapshot jest cache'owany przez 20 minut w `cache/boosted_snapshot.json`; niepoprawna odpowiedź API nie nadpisuje opublikowanych plików. TibiaData v5 nie udostępnia endpointu Rashid, dlatego `rashid.json` korzysta z jego stałej tygodniowej rotacji miast, wyliczonej dla strefy `Europe/Berlin` z przejściem o 10:00 (server save). Zawiera `updated_at`, `name` i `city`.
+Wygenerowane API trafia do `api/v1/`; lokalny artefakt GitHub Pages trafia do ignorowanego katalogu `site/`.
 
 ## GitHub Actions i GitHub Pages
 
-Workflow `Update data` uruchamia się raz na godzinę lub ręcznie przez `workflow_dispatch`. Konfiguruje Python 3.13, cache pip, cache artykułów i cache Boosted, instaluje zależności z `requirements.txt`, uruchamia aktualizatory News, Boosted i Rashid, a następnie commit-uje zmienione dane komunikatem `Update data`. Kolejny etap wdraża katalog `docs/` na GitHub Pages.
+Workflow `Update data` uruchamia się co godzinę lub ręcznie. Jego pipeline:
 
-W ustawieniach repozytorium włącz GitHub Pages ze źródłem **GitHub Actions**. Workflow wymaga uprawnień `contents: write`, `pages: write` i `id-token: write`. Po udostępnieniu Pages API jest dostępne pod powyższymi adresami.
+1. Checkout i instalacja zależności.
+2. Przywrócenie cache generatorów.
+3. Generowanie wszystkich dokumentów.
+4. Testy i walidacja kontraktów JSON.
+5. Przygotowanie i wdrożenie artefaktu GitHub Pages.
 
-## Dodawanie modułów
+Workflow ma tylko uprawnienia do odczytu zawartości repozytorium oraz wymagane uprawnienia Pages. Nie wykonuje operacji Git zapisujących do brancha. Włącz GitHub Pages ze źródłem **GitHub Actions**.
 
-1. Dodaj pakiet `scripts/<nazwa>/` z `__init__.py` i modułem aktualizacji.
-2. Umieść wyłącznie logikę właściwą dla źródła w pakiecie modułu; użyj `scripts/common` do zapisu, cache, logów i metadanych.
-3. Dodaj kontraktowy JSON do `docs/api/v1/` i zaktualizuj timestamp modułu przez `update_metadata`.
-4. Dodaj testy parsera i generatora oraz workflow, jeśli moduł ma aktualizować się automatycznie.
+## Dodawanie endpointu
 
-Przygotowane pakiety obejmują `news`, `boosted`, `worlds`, `events`, `hunt`, `bosses`, `houses` i `bazaar`. Dalsze moduły, np. Questy i Char Bazaar, mogą użyć tego samego wzorca.
+1. Dodaj `scripts/<moduł>/update.py` z funkcjami `update()` i `validate()`.
+2. Użyj `scripts/common/` do cache, HTTP, JSON, logowania i metadanych.
+3. Zapisuj dokument w `api/v1/<endpoint>.json`, zachowując kontrakt API.
+4. Dodaj walidację i testy modułu; uwzględnij go w `scripts/generate.py` i `scripts/validate.py`.
+5. Dodaj jego timestamp do metadanych i, jeśli potrzebuje osobnego cache, uwzględnij cache w workflow.
+6. Dodaj test integracyjny potwierdzający obecność i poprawność nowego dokumentu.
+
+Po walidacji `prepare_pages.py` umieszcza cały katalog `api/` pod katalogiem artefaktu, więc ścieżka publiczna pozostaje `/api/v1/...`.

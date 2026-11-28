@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from scripts.news.tibiadata_adapter import TibiaDataAdapter
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-API_DIRECTORY = REPOSITORY_ROOT / "docs" / "api" / "v1"
+API_DIRECTORY = REPOSITORY_ROOT / "api" / "v1"
 CACHE_KEY = "boosted_snapshot"
 CACHE_TTL = timedelta(minutes=20)
 
@@ -69,11 +69,16 @@ def validate_boosted_payload(value: Any) -> dict[str, object]:
     return value
 
 
-def validate_boosted_file(api_directory: Path) -> dict[str, object]:
+def validate(api_directory: Path) -> dict[str, object]:
     """Read and validate the generated Boosted document."""
     from scripts.common.filesystem import read_json
 
     return validate_boosted_payload(read_json(api_directory / "boosted.json"))
+
+
+def validate_boosted_file(api_directory: Path) -> dict[str, object]:
+    """Compatibility alias for callers validating the public Boosted file."""
+    return validate(api_directory)
 
 
 def _is_valid_cached_payload(value: Any) -> bool:
@@ -123,6 +128,15 @@ def publish_boosted_update(
     if not cache_hit:
         cache.set(CACHE_KEY, published_payload)
     return published_payload, cache_hit
+
+
+def update(
+    api_directory: Path,
+    cache: FileCache,
+    adapter: TibiaDataAdapter,
+) -> tuple[dict[str, object], bool]:
+    """Generate the Boosted document and validate it before returning."""
+    return publish_boosted_update(api_directory, cache, adapter)
 
 
 def main() -> None:

@@ -6,13 +6,11 @@ from typing import Any
 from urllib.parse import quote
 
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
+from scripts.common.http import DEFAULT_TIMEOUT, create_session
 from scripts.news.models import NewsItem
 
 TIBIADATA_API_BASE = "https://api.tibiadata.com/v5"
-DEFAULT_TIMEOUT = (5, 30)
 DEFAULT_USER_AGENT = (
     "TibiaCompanionData/1.0 "
     "(+https://github.com/codejupi/tibia-companion-data)"
@@ -41,25 +39,14 @@ class TibiaDataAdapter:
     @staticmethod
     def _create_session(retries: int) -> requests.Session:
         """Create a requests session with bounded retry for transient responses."""
-        retry_policy = Retry(
-            total=retries,
-            connect=retries,
-            read=retries,
-            status=retries,
+        client = create_session(
+            user_agent=DEFAULT_USER_AGENT,
+            retries=retries,
             backoff_factor=1,
-            status_forcelist=(429, 500, 502, 503, 504),
             allowed_methods=frozenset({"GET"}),
-            respect_retry_after_header=True,
             retry_after_max=60,
         )
-        adapter = HTTPAdapter(max_retries=retry_policy)
-        client = requests.Session()
-        client.headers.update({
-            "Accept": "application/json",
-            "User-Agent": DEFAULT_USER_AGENT,
-        })
-        client.mount("https://", adapter)
-        client.mount("http://", adapter)
+        client.headers.update({"Accept": "application/json"})
         return client
 
     def fetch_news_list(self) -> list[NewsItem]:
