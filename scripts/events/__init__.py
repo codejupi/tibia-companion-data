@@ -1,0 +1,1 @@
+"""Events data module."""

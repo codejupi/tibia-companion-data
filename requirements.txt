@@ -1,0 +1,9 @@
+requests
+beautifulsoup4
+playwright
+lxml
+orjson
+python-dateutil
+tenacity
+loguru
+pytest

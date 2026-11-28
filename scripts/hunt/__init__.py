@@ -1,0 +1,1 @@
+"""Hunt data module."""
