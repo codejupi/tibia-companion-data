@@ -94,6 +94,63 @@ def test_fetch_detail_maps_html_content_and_domain_fields() -> None:
     }
 
 
+def test_fetches_boosted_creature_from_v5_creatures() -> None:
+    """The v5 boosted creature name, race, and image are mapped."""
+    session = FakeSession([FakeResponse({"creatures": {"boosted": {
+        "name": "Lamassu",
+        "race": "lamassu",
+        "image_url": "https://static.tibia.com/lamassu.gif",
+        "featured": True,
+    }}})])
+    adapter = TibiaDataAdapter(session=session)
+
+    assert adapter.fetch_boosted_creature() == {
+        "name": "Lamassu",
+        "race": "lamassu",
+        "image_url": "https://static.tibia.com/lamassu.gif",
+    }
+    assert session.urls == ["https://api.tibiadata.com/v5/creatures"]
+
+
+def test_fetches_boosted_boss_from_v5_boostable_bosses() -> None:
+    """The v5 boosted boss name and optional image are mapped."""
+    session = FakeSession([FakeResponse({"boostable_bosses": {"boosted": {
+        "name": "Dragon Pack",
+        "image_url": "https://static.tibia.com/dragon-pack.gif",
+        "featured": True,
+    }}})])
+    adapter = TibiaDataAdapter(session=session)
+
+    assert adapter.fetch_boosted_boss() == {
+        "name": "Dragon Pack",
+        "image_url": "https://static.tibia.com/dragon-pack.gif",
+    }
+    assert session.urls == ["https://api.tibiadata.com/v5/boostablebosses"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "method", "message"),
+    [
+        ({"creatures": {"boosted": {}}}, "fetch_boosted_creature", "creature name"),
+        (
+            {"boostable_bosses": {"boosted": {}}},
+            "fetch_boosted_boss",
+            "boss name",
+        ),
+    ],
+)
+def test_invalid_boosted_record_is_reported(
+    payload: dict[str, Any],
+    method: str,
+    message: str,
+) -> None:
+    """A malformed boosted record is an explicit upstream error."""
+    adapter = TibiaDataAdapter(session=FakeSession([FakeResponse(payload)]))
+
+    with pytest.raises(TibiaDataError, match=message):
+        getattr(adapter, method)()
+
+
 @pytest.mark.parametrize(
     ("status", "message"),
     [(404, "404"), (429, "rate limit"), (500, "server error")],

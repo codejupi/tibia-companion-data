@@ -12,6 +12,7 @@ dependencies = [
     "orjson",
     "loguru",
     "pytest",
+    "tzdata",
 ]
 
 [tool.pytest.ini_options]

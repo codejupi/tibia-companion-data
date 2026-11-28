@@ -20,11 +20,11 @@ DEFAULT_USER_AGENT = (
 
 
 class TibiaDataError(RuntimeError):
-    """Raised when TibiaData cannot provide a valid News response."""
+    """Raised when TibiaData cannot provide a valid response."""
 
 
 class TibiaDataAdapter:
-    """Fetch TibiaData v5 News and expose only Tibia Companion domain models."""
+    """Fetch TibiaData v5 data and expose only Tibia Companion domain models."""
 
     def __init__(
         self,
@@ -88,6 +88,35 @@ class TibiaDataAdapter:
                 f"TibiaData returned news {detail.id!r} for requested id {news_id!r}"
             )
         return detail
+
+    def fetch_boosted_creature(self) -> dict[str, str]:
+        """Fetch the current boosted creature from the v5 creatures endpoint."""
+        payload = self._get_json("/creatures")
+        creatures = payload.get("creatures")
+        boosted = creatures.get("boosted") if isinstance(creatures, dict) else None
+        if not isinstance(boosted, dict):
+            raise TibiaDataError(
+                "TibiaData creatures response has no boosted creature object"
+            )
+        return {
+            "name": self._required_text(boosted.get("name"), "boosted creature name"),
+            "race": self._required_text(boosted.get("race"), "boosted creature race"),
+            "image_url": self._as_text(boosted.get("image_url")),
+        }
+
+    def fetch_boosted_boss(self) -> dict[str, str]:
+        """Fetch the current boosted boss from the v5 boostable bosses endpoint."""
+        payload = self._get_json("/boostablebosses")
+        bosses = payload.get("boostable_bosses")
+        boosted = bosses.get("boosted") if isinstance(bosses, dict) else None
+        if not isinstance(boosted, dict):
+            raise TibiaDataError(
+                "TibiaData boostable bosses response has no boosted boss object"
+            )
+        return {
+            "name": self._required_text(boosted.get("name"), "boosted boss name"),
+            "image_url": self._as_text(boosted.get("image_url")),
+        }
 
     def _get_json(self, endpoint: str) -> dict[str, Any]:
         """Request a TibiaData endpoint and validate its HTTP and JSON response."""
@@ -177,3 +206,10 @@ class TibiaDataAdapter:
     def _as_text(value: Any) -> str:
         """Normalize an optional upstream string to the domain string type."""
         return value.strip() if isinstance(value, str) else ""
+
+    @staticmethod
+    def _required_text(value: Any, field: str) -> str:
+        """Return a required non-empty upstream string."""
+        if not isinstance(value, str) or not value.strip():
+            raise TibiaDataError(f"TibiaData response has an invalid {field}")
+        return value.strip()

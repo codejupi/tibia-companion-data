@@ -7,7 +7,7 @@ from scripts.common.filesystem import read_json, write_json
 from scripts.common.utils import utc_now_iso
 
 API_VERSION = 1
-DEFAULT_MODULES = ("news", "boosted", "worlds", "events")
+DEFAULT_MODULES = ("news", "boosted", "rashid", "worlds", "events")
 
 
 def update_metadata(

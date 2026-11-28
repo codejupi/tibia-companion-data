@@ -2,3 +2,4 @@ requests
 orjson
 loguru
 pytest
+tzdata

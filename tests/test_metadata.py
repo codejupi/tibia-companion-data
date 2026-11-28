@@ -14,6 +14,7 @@ def test_metadata_initializes_modules_and_updates_timestamp(tmp_path) -> None:
     assert result["modules"] == {
         "news": stamp,
         "boosted": "",
+        "rashid": "",
         "worlds": "",
         "events": "",
     }

@@ -34,6 +34,13 @@ jobs:
           key: news-articles-${{ github.run_id }}
           restore-keys: news-articles-
 
+      - name: Restore Boosted data cache
+        uses: actions/cache@v4
+        with:
+          path: cache/boosted_snapshot.json
+          key: boosted-snapshot-${{ github.run_id }}
+          restore-keys: boosted-snapshot-
+
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
@@ -42,6 +49,12 @@ jobs:
 
       - name: Update News API
         run: python scripts/news/update.py
+
+      - name: Update Boosted API
+        run: python scripts/boosted/update.py
+
+      - name: Update Rashid API
+        run: python scripts/rashid/update.py
 
       - name: Commit changed API files
         run: |

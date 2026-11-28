@@ -19,6 +19,7 @@ Wspólna logika należy do `scripts/common`; logika źródła danych pozostaje w
 - `https://codejupi.github.io/tibia-companion-data/api/v1/metadata.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/news.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/boosted.json`
+- `https://codejupi.github.io/tibia-companion-data/api/v1/rashid.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/worlds.json`
 - `https://codejupi.github.io/tibia-companion-data/api/v1/events.json`
 
@@ -39,9 +40,11 @@ pytest
 
 Aktualizator News korzysta wyłącznie z TibiaData v5: pobiera listę ostatnich newsów, a szczegóły wyłącznie dla nowych identyfikatorów. `scripts/news/tibiadata_adapter.py` izoluje API TibiaData i mapuje odpowiedzi do domenowego modelu `NewsItem`. Lokalny cache treści znajduje się w `cache/news_items.json`; publikowany `news.json` jest również używany do odtworzenia danych, gdy cache Actions wygasł. Przy błędzie API, timeout albo niepoprawnej odpowiedzi pliki JSON i timestamp News pozostają bez zmian.
 
+`boosted.json` zawiera `updated_at`, `creature` (nazwa, race i `image_url`) oraz `boss` (nazwa i `image_url`) z TibiaData v5 (`/creatures` i `/boostablebosses`). Snapshot jest cache'owany przez 20 minut w `cache/boosted_snapshot.json`; niepoprawna odpowiedź API nie nadpisuje opublikowanych plików. TibiaData v5 nie udostępnia endpointu Rashid, dlatego `rashid.json` korzysta z jego stałej tygodniowej rotacji miast, wyliczonej dla strefy `Europe/Berlin` z przejściem o 10:00 (server save). Zawiera `updated_at`, `name` i `city`.
+
 ## GitHub Actions i GitHub Pages
 
-Workflow `Update data` uruchamia się raz na godzinę lub ręcznie przez `workflow_dispatch`. Konfiguruje Python 3.13, cache pip i cache artykułów, instaluje zależności z `requirements.txt`, uruchamia aktualizator, a następnie commit-uje zmienione dane komunikatem `Update data`. Kolejny etap wdraża katalog `docs/` na GitHub Pages.
+Workflow `Update data` uruchamia się raz na godzinę lub ręcznie przez `workflow_dispatch`. Konfiguruje Python 3.13, cache pip, cache artykułów i cache Boosted, instaluje zależności z `requirements.txt`, uruchamia aktualizatory News, Boosted i Rashid, a następnie commit-uje zmienione dane komunikatem `Update data`. Kolejny etap wdraża katalog `docs/` na GitHub Pages.
 
 W ustawieniach repozytorium włącz GitHub Pages ze źródłem **GitHub Actions**. Workflow wymaga uprawnień `contents: write`, `pages: write` i `id-token: write`. Po udostępnieniu Pages API jest dostępne pod powyższymi adresami.
 
